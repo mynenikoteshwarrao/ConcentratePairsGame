@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Concentration Pairs Game - Memoria</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    min-height: 100vh;
+    color: #fff;
+    overflow-x: hidden;
+  }
+
+  /* ─── SCREENS ─── */
+  .screen { display: none; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+  .screen.active { display: flex; }
+
+  /* ─── HOME ─── */
+  .logo { font-size: 3rem; margin-bottom: 10px; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.05)} }
+  h1 { font-size: 2.5rem; font-weight: 800; background: linear-gradient(90deg, #e94560, #f5a623); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px; text-align:center; }
+  .tagline { font-size: 1.1rem; color: #a8b2d8; margin-bottom: 40px; text-align: center; }
+  .btn { cursor: pointer; border: none; border-radius: 50px; font-size: 1rem; font-weight: 700; padding: 14px 36px; margin: 8px; transition: all 0.3s; text-transform: uppercase; letter-spacing: 1px; }
+  .btn-primary { background: linear-gradient(135deg, #e94560, #c62a47); color: #fff; box-shadow: 0 4px 20px rgba(233,69,96,0.4); }
+  .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(233,69,96,0.6); }
+  .btn-secondary { background: linear-gradient(135deg, #0f3460, #1a508b); color: #fff; border: 2px solid #e94560; }
+  .btn-secondary:hover { background: #e94560; transform: translateY(-3px); }
+  .btn-outline { background: transparent; color: #a8b2d8; border: 2px solid #a8b2d8; }
+  .btn-outline:hover { background: #a8b2d8; color: #1a1a2e; }
+  .mode-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 20px; }
+
+  /* ─── SETTINGS PANEL ─── */
+  .settings-panel { background: rgba(255,255,255,0.05); border-radius: 20px; padding: 30px; width: 100%; max-width: 480px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+  .settings-panel h2 { font-size: 1.4rem; margin-bottom: 20px; color: #e94560; }
+  .setting-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  .setting-row label { color: #a8b2d8; font-size: 1rem; }
+  select, input[type="number"] { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid #e94560; border-radius: 8px; padding: 6px 12px; font-size: 1rem; cursor: pointer; }
+  select option { background: #1a1a2e; }
+  .player-names { display: flex; flex-direction: column; gap: 10px; }
+  .player-names input { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid #3a3f6e; border-radius: 8px; padding: 8px 12px; font-size: 1rem; width: 100%; }
+  .player-names input::placeholder { color: #6b7bb3; }
+  .player-names input:focus { outline: none; border-color: #e94560; }
+
+  /* ─── GAME SCREEN ─── */
+  #gameScreen { justify-content: flex-start; padding-top: 10px; }
+  .game-header { width: 100%; max-width: 900px; display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; margin-bottom: 10px; background: rgba(255,255,255,0.05); border-radius: 15px; flex-wrap: wrap; gap: 8px; }
+  .game-info { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+  .info-block { text-align: center; }
+  .info-label { font-size: 0.7rem; color: #a8b2d8; text-transform: uppercase; letter-spacing: 1px; }
+  .info-value { font-size: 1.4rem; font-weight: 800; color: #f5a623; }
+
+  .players-hud { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .player-badge { background: rgba(255,255,255,0.05); border: 2px solid #3a3f6e; border-radius: 12px; padding: 6px 14px; text-align: center; transition: all 0.3s; min-width: 100px; }
+  .player-badge.active { border-color: #e94560; background: rgba(233,69,96,0.15); box-shadow: 0 0 15px rgba(233,69,96,0.3); }
+  .player-badge .name { font-size: 0.8rem; color: #a8b2d8; }
+  .player-badge .score { font-size: 1.3rem; font-weight: 800; color: #f5a623; }
+
+  /* ─── CARD GRID ─── */
+  .card-grid { display: grid; gap: 12px; padding: 10px 20px 20px; width: 100%; max-width: 900px; justify-content: center; }
+  /* grid columns set by JS */
+
+  /* ─── CARD ─── */
+  .card { perspective: 600px; cursor: pointer; aspect-ratio: 1; min-width: 60px; max-width: 140px; width: 100%; }
+  .card-inner { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(0.4,0,0.2,1); }
+  .card.flipped .card-inner, .card.matched .card-inner { transform: rotateY(180deg); }
+  .card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+  .card-back { background: linear-gradient(135deg, #0f3460, #1a508b); border: 2px solid #e94560; }
+  .card-back::after { content: '🎴'; font-size: 1.8rem; }
+  .card-front { background: linear-gradient(135deg, #1e1e3a, #2d2d5e); border: 2px solid #3a3f6e; transform: rotateY(180deg); }
+  .card.matched .card-front { border-color: #4ade80; background: linear-gradient(135deg, #052e16, #14532d); box-shadow: 0 0 20px rgba(74,222,128,0.4); }
+  .card:not(.flipped):not(.matched):hover .card-inner { transform: rotateY(15deg) scale(1.05); }
+
+  /* ─── LEVEL BADGE ─── */
+  .level-badge { font-size: 0.9rem; background: linear-gradient(135deg, #e94560, #f5a623); border-radius: 20px; padding: 4px 16px; font-weight: 700; }
+
+  /* ─── RESULT ─── */
+  #resultScreen { text-align: center; }
+  .trophy { font-size: 5rem; margin-bottom: 20px; animation: bounce 1s ease infinite; }
+  @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-20px)} }
+  .result-title { font-size: 2.5rem; font-weight: 800; margin-bottom: 10px; }
+  .result-stats { background: rgba(255,255,255,0.05); border-radius: 20px; padding: 25px 40px; margin: 20px 0; border: 1px solid rgba(255,255,255,0.1); }
+  .stat-row { display: flex; justify-content: space-between; gap: 40px; margin: 8px 0; font-size: 1.1rem; }
+  .stat-label { color: #a8b2d8; }
+  .stat-val { font-weight: 700; color: #f5a623; }
+  .scores-list { margin-top: 15px; }
+  .score-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .winner-name { color: #e94560; font-weight: 700; }
+
+  /* ─── CONFETTI ─── */
+  .confetti-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9999; overflow: hidden; }
+  .confetti-piece { position: absolute; width: 10px; height: 10px; border-radius: 2px; opacity: 0; animation: fall linear forwards; }
+  @keyframes fall { 0%{opacity:1;transform:translateY(-20px) rotate(0deg)} 100%{opacity:0;transform:translateY(110vh) rotate(720deg)} }
+
+  /* ─── RESPONSIVE ─── */
+  @media(max-width:600px) {
+    h1 { font-size: 1.8rem; }
+    .card-face { font-size: 1.8rem; }
+    .card-grid { gap: 8px; padding: 8px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HOME SCREEN -->
+<div id="homeScreen" class="screen active">
+  <div class="logo">🧠</div>
+  <h1>Memoria</h1>
+  <p class="tagline">The Classic Concentration Pairs Game</p>
+
+  <div class="settings-panel">
+    <h2>⚙️ Game Setup</h2>
+
+    <div class="setting-row">
+      <label>Theme</label>
+      <select id="themeSelect">
+        <option value="animals">🐾 Animals</option>
+        <option value="food">🍕 Food</option>
+        <option value="sports">⚽ Sports</option>
+        <option value="nature">🌿 Nature</option>
+        <option value="travel">✈️ Travel</option>
+        <option value="faces">😀 Faces</option>
+      </select>
+    </div>
+
+    <div class="setting-row">
+      <label>Difficulty</label>
+      <select id="diffSelect">
+        <option value="easy">Easy (4×3)</option>
+        <option value="medium" selected>Medium (4×4)</option>
+        <option value="hard">Hard (4×5)</option>
+        <option value="expert">Expert (6×6)</option>
+      </select>
+    </div>
+
+    <div class="setting-row">
+      <label>Players</label>
+      <select id="playersSelect">
+        <option value="1">1 Player</option>
+        <option value="2">2 Players</option>
+        <option value="3">3 Players</option>
+        <option value="4">4 Players</option>
+      </select>
+    </div>
+
+    <div class="player-names" id="playerNamesDiv"></div>
+  </div>
+
+  <div class="mode-buttons" style="margin-top:25px">
+    <button class="btn btn-primary" onclick="startGame()">▶ Play Now</button>
+  </div>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="gameScreen" class="screen">
+  <div class="game-header">
+    <div class="game-info">
+      <div class="info-block">
+        <div class="info-label">Time</div>
+        <div class="info-value" id="timer">0:00</div>
+      </div>
+      <div class="info-block">
+        <div class="info-label">Moves</div>
+        <div class="info-value" id="movesDisplay">0</div>
+      </div>
+      <div class="info-block">
+        <div class="info-label">Pairs</div>
+        <div class="info-value" id="pairsDisplay">0/0</div>
+      </div>
+    </div>
+    <div class="players-hud" id="playersHud"></div>
+    <div>
+      <span class="level-badge" id="levelBadge">Easy</span>
+      <button class="btn btn-outline" style="padding:8px 18px;margin-left:8px" onclick="showHome()">✕ Quit</button>
+    </div>
+  </div>
+  <div class="card-grid" id="cardGrid"></div>
+</div>
+
+<!-- RESULT SCREEN -->
+<div id="resultScreen" class="screen">
+  <div class="confetti-container" id="confettiContainer"></div>
+  <div class="trophy" id="trophyEmoji">🏆</div>
+  <div class="result-title" id="resultTitle">Congratulations!</div>
+  <div class="result-stats">
+    <div class="stat-row"><span class="stat-label">Time</span><span class="stat-val" id="rTime">-</span></div>
+    <div class="stat-row"><span class="stat-label">Total Moves</span><span class="stat-val" id="rMoves">-</span></div>
+    <div class="stat-row"><span class="stat-label">Difficulty</span><span class="stat-val" id="rDiff">-</span></div>
+    <div class="scores-list" id="scoresList"></div>
+  </div>
+  <div>
+    <button class="btn btn-primary" onclick="startGame()">🔁 Play Again</button>
+    <button class="btn btn-secondary" onclick="showHome()">🏠 Home</button>
+  </div>
+</div>
+
+<script>
+// ─── THEMES ─────────────────────────────────────────────────────────────────
+const THEMES = {
+  animals:['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐸','🐵','🐔','🐧','🐦','🦆','🦅','🦉','🦋','🐢','🐍','🦎','🦖','🦕','🐙','🦑','🦐','🦀','🐡','🐟','🐬','🐳','🦈','🐊','🦓','🦍','🦧','🦣'],
+  food:['🍕','🍔','🌮','🌯','🥗','🍣','🍱','🍜','🍝','🥘','🍲','🥫','🍛','🍚','🍙','🍘','🍥','🍡','🍢','🍣','🍦','🍧','🍨','🍩','🍪','🎂','🍰','🧁','🥧','🍫'],
+  sports:['⚽','🏀','🏈','⚾','🥎','🎾','🏐','🏉','🥏','🎱','🏓','🏸','🥊','🥋','⛳','🏹','🎣','🤿','🎿','🛷','🛹','🛼','🤸','🏋️','🤼','🥇','🏆','🎖️','🎗️','🎟️'],
+  nature:['🌸','🌺','🌻','🌹','🌷','💐','🌿','🍀','🌱','🌲','🌳','🍁','🍂','🍃','🌾','🌵','🌴','🎋','🎍','🍄','🌰','🌊','🌈','⛅','🌤️','❄️','☃️','⛄','🌙','⭐'],
+  travel:['✈️','🚂','🚢','🚀','🏖️','🏔️','🗽','🗼','🏰','⛩️','🕌','🕍','🏯','🗿','🌋','🏕️','🏗️','🌁','🌃','🌆','🌇','🌉','🎡','🎢','🎠','🚁','🛸','🚤','⛵','🛥️'],
+  faces:['😀','😂','😍','🤩','😎','🤓','😏','😒','🙄','😤','😡','🤬','😱','😨','😰','😭','😢','🥺','😄','😅','🤣','🤯','🥳','🤠','😇','🥰','😘','😗','😛','😜']
+};
+
+const DIFFICULTY = {
+  easy:   { cols:4, rows:3 },
+  medium: { cols:4, rows:4 },
+  hard:   { cols:5, rows:4 },
+  expert: { cols:6, rows:6 }
+};
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let state = {};
+
+function initState() {
+  const theme = document.getElementById('themeSelect').value;
+  const diff  = document.getElementById('diffSelect').value;
+  const nPlayers = parseInt(document.getElementById('playersSelect').value);
+  const { cols, rows } = DIFFICULTY[diff];
+  const totalCards = cols * rows;
+  const pairsNeeded = totalCards / 2;
+
+  // Pick emojis
+  const pool = [...THEMES[theme]];
+  const chosen = shuffle(pool).slice(0, pairsNeeded);
+  const cards = shuffle([...chosen, ...chosen]).map((emoji, i) => ({
+    id: i, emoji, flipped: false, matched: false
+  }));
+
+  // Players
+  const playerNames = [];
+  const inputs = document.querySelectorAll('.player-name-input');
+  for (let i = 0; i < nPlayers; i++) {
+    playerNames.push(inputs[i]?.value.trim() || 'Player ' + (i+1));
+  }
+
+  state = {
+    cards, cols, rows, diff, theme,
+    totalPairs: pairsNeeded,
+    matchedPairs: 0,
+    moves: 0,
+    flippedCards: [],
+    canFlip: true,
+    timerInterval: null,
+    seconds: 0,
+    players: playerNames.map((name, i) => ({ name, score: 0, active: i===0 })),
+    currentPlayer: 0,
+    nPlayers
+  };
+}
+
+// ─── SHUFFLE ──────────────────────────────────────────────────────────────────
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length-1; i>0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+// ─── SCREENS ─────────────────────────────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function showHome() {
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  showScreen('homeScreen');
+}
+
+// ─── PLAYER NAME INPUTS ───────────────────────────────────────────────────────
+document.getElementById('playersSelect').addEventListener('change', renderPlayerInputs);
+function renderPlayerInputs() {
+  const n = parseInt(document.getElementById('playersSelect').value);
+  const div = document.getElementById('playerNamesDiv');
+  div.innerHTML = '';
+  if (n <= 1) return;
+  for (let i=0; i<n; i++) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = 'Player ' + (i+1) + ' name';
+    input.className = 'player-name-input';
+    div.appendChild(input);
+  }
+}
+
+// ─── START GAME ───────────────────────────────────────────────────────────────
+function startGame() {
+  initState();
+  showScreen('gameScreen');
+  renderGrid();
+  renderHUD();
+  updateInfoBar();
+  startTimer();
+}
+
+function startTimer() {
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  state.seconds = 0;
+  state.timerInterval = setInterval(() => {
+    state.seconds++;
+    const m = Math.floor(state.seconds/60);
+    const s = state.seconds % 60;
+    document.getElementById('timer').textContent = m + ':' + String(s).padStart(2,'0');
+  }, 1000);
+}
+
+// ─── RENDER GRID ──────────────────────────────────────────────────────────────
+function renderGrid() {
+  const grid = document.getElementById('cardGrid');
+  grid.innerHTML = '';
+  grid.style.gridTemplateColumns = `repeat(${state.cols}, 1fr)`;
+  // Set a reasonable max width
+  const maxW = Math.min(900, state.cols * 110 + (state.cols-1)*12 + 40);
+  grid.style.maxWidth = maxW + 'px';
+
+  state.cards.forEach(card => {
+    const el = createCardElement(card);
+    grid.appendChild(el);
+  });
+
+  document.getElementById('levelBadge').textContent =
+    state.diff.charAt(0).toUpperCase() + state.diff.slice(1) +
+    ' (' + state.cols + '×' + state.rows + ')';
+}
+
+function createCardElement(card) {
+  const div = document.createElement('div');
+  div.className = 'card' + (card.flipped?' flipped':'') + (card.matched?' matched':'');
+  div.id = 'card-' + card.id;
+  div.innerHTML = `
+    <div class="card-inner">
+      <div class="card-face card-back"></div>
+      <div class="card-face card-front">${card.emoji}</div>
+    </div>`;
+  div.addEventListener('click', () => onCardClick(card.id));
+  return div;
+}
+
+// ─── HUD ──────────────────────────────────────────────────────────────────────
+function renderHUD() {
+  const hud = document.getElementById('playersHud');
+  hud.innerHTML = '';
+  state.players.forEach((p, i) => {
+    const badge = document.createElement('div');
+    badge.className = 'player-badge' + (i===state.currentPlayer?' active':'');
+    badge.id = 'badge-' + i;
+    badge.innerHTML = `<div class="name">${p.name}</div><div class="score">${p.score}</div>`;
+    hud.appendChild(badge);
+  });
+}
+
+function updateInfoBar() {
+  document.getElementById('movesDisplay').textContent = state.moves;
+  document.getElementById('pairsDisplay').textContent = state.matchedPairs + '/' + state.totalPairs;
+}
+
+// ─── CARD CLICK ───────────────────────────────────────────────────────────────
+function onCardClick(cardId) {
+  if (!state.canFlip) return;
+  const card = state.cards[cardId];
+  if (card.flipped || card.matched) return;
+  if (state.flippedCards.length >= 2) return;
+
+  card.flipped = true;
+  document.getElementById('card-'+cardId).classList.add('flipped');
+
+  state.flippedCards.push(cardId);
+
+  if (state.flippedCards.length === 2) {
+    state.moves++;
+    updateInfoBar();
+    state.canFlip = false;
+
+    const [a, b] = state.flippedCards;
+    if (state.cards[a].emoji === state.cards[b].emoji) {
+      // Match!
+      setTimeout(() => {
+        state.cards[a].matched = state.cards[b].matched = true;
+        document.getElementById('card-'+a).classList.add('matched');
+        document.getElementById('card-'+b).classList.add('matched');
+        state.matchedPairs++;
+        state.players[state.currentPlayer].score++;
+        updateInfoBar();
+        renderHUD();
+        state.flippedCards = [];
+        state.canFlip = true;
+
+        if (state.matchedPairs === state.totalPairs) {
+          setTimeout(showResult, 600);
+        }
+      }, 400);
+    } else {
+      // No match
+      setTimeout(() => {
+        state.cards[a].flipped = state.cards[b].flipped = false;
+        document.getElementById('card-'+a).classList.remove('flipped');
+        document.getElementById('card-'+b).classList.remove('flipped');
+        state.flippedCards = [];
+        state.canFlip = true;
+        // Next player
+        if (state.nPlayers > 1) {
+          state.currentPlayer = (state.currentPlayer + 1) % state.nPlayers;
+          renderHUD();
+        }
+      }, 1000);
+    }
+  }
+}
+
+// ─── RESULT ───────────────────────────────────────────────────────────────────
+function showResult() {
+  clearInterval(state.timerInterval);
+  const m = Math.floor(state.seconds/60);
+  const s = state.seconds%60;
+  document.getElementById('rTime').textContent = m+':'+String(s).padStart(2,'0');
+  document.getElementById('rMoves').textContent = state.moves;
+  document.getElementById('rDiff').textContent = state.diff.charAt(0).toUpperCase()+state.diff.slice(1);
+
+  const scoresList = document.getElementById('scoresList');
+  if (state.nPlayers > 1) {
+    const sorted = [...state.players].sort((a,b)=>b.score-a.score);
+    const winner = sorted[0];
+    document.getElementById('resultTitle').textContent = winner.name + ' Wins! 🎉';
+    scoresList.innerHTML = '<hr style="border-color:rgba(255,255,255,0.1);margin:12px 0">' +
+      sorted.map((p,i)=>`<div class="score-item"><span>${i===0?'🥇':i===1?'🥈':'🥉'} <span class="${i===0?'winner-name':''}">${p.name}</span></span><span class="stat-val">${p.score} pairs</span></div>`).join('');
+  } else {
+    document.getElementById('resultTitle').textContent = 'You did it! 🎉';
+    scoresList.innerHTML = '';
+  }
+
+  showScreen('resultScreen');
+  launchConfetti();
+}
+
+// ─── CONFETTI ──────────────────────────────────────────────────────────────────
+function launchConfetti() {
+  const container = document.getElementById('confettiContainer');
+  container.innerHTML = '';
+  const colors = ['#e94560','#f5a623','#4ade80','#60a5fa','#c084fc','#fb7185'];
+  for (let i=0; i<80; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = Math.random()*100+'%';
+    piece.style.top = '-10px';
+    piece.style.background = colors[Math.floor(Math.random()*colors.length)];
+    piece.style.width = (Math.random()*10+6)+'px';
+    piece.style.height = (Math.random()*10+6)+'px';
+    piece.style.borderRadius = Math.random()>0.5?'50%':'2px';
+    piece.style.animationDuration = (Math.random()*2+2)+'s';
+    piece.style.animationDelay = (Math.random()*2)+'s';
+    container.appendChild(piece);
+  }
+}
+</script>
+</body>
+</html>
